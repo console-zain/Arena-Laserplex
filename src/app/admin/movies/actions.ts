@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAdminActionError, type AdminActionState } from "@/lib/admin-action-state";
+import { MAX_IMAGE_SIZE_BYTES, uploadImage } from "@/server/services/media";
+import { getMovieDetails, TMDBRequestError } from "@/services/movie-service";
 import { requireAdmin } from "@/server/auth/guards";
 import {
   createReleasedMovieRecord,
@@ -10,7 +12,6 @@ import {
   deleteMovieRecord,
   updateMovieRecord,
 } from "@/server/services/movies";
-import { getMovieDetails } from "@/services/movie-service";
 import {
   movieIdSchema,
   movieRecordSchema,
@@ -80,54 +81,78 @@ export async function updateMovieAction(
   redirect("/admin/movies");
 }
 
-export async function fetchTmdbMovieAction(
-  formData: FormData,
-): Promise<
-  | {
-      movie: {
-        tmdbId: number;
-        title: string;
-        overview: string;
-        posterPath: string;
-        backdropPath: string;
-        releaseDate: string;
-        runtimeMinutes: string;
-        originalLanguage: string;
-        genres: string[];
-      };
-    }
-  | { error: string }
-> {
-  await requireAdmin();
+async function importTmdbArtwork(
+  path: string | null,
+  category: "movie-poster" | "movie-backdrop",
+) {
+  if (!path || !/^\/[a-z0-9_-]+\.(?:jpe?g|png|webp)$/i.test(path)) return null;
 
-  let tmdbId: number;
+  const size = category === "movie-poster" ? "w500" : "w1280";
+  const response = await fetch(`https://image.tmdb.org/t/p/${size}${path}`, {
+    redirect: "error",
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!response.ok || !response.body) return null;
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let bytes = 0;
   try {
-    tmdbId = tmdbIdSchema.parse(formData.get("tmdbId"));
-  } catch (error) {
-    const result = getAdminActionError(error);
-    return { error: result.error ?? "Enter a valid TMDB ID." };
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      bytes += value.byteLength;
+      if (bytes > MAX_IMAGE_SIZE_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(new Uint8Array(value));
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  return uploadImage(new File(chunks, path.slice(1)), category);
+}
+
+export async function fetchTmdbMovieAction(formData: FormData) {
+  await requireAdmin();
+  const tmdbId = tmdbIdSchema.safeParse(formData.get("tmdbId"));
+  if (!tmdbId.success) return { error: "Enter a valid TMDB movie ID." };
+  if (!process.env.TMDB_API_KEY) {
+    return { error: "TMDB import is unavailable until an API key is configured." };
   }
 
   try {
-    const movie = await getMovieDetails(tmdbId);
+    const movie = await getMovieDetails(tmdbId.data);
+    const [poster, backdrop] = await Promise.allSettled([
+      formData.has("skipPoster") ? null : importTmdbArtwork(movie.poster_path, "movie-poster"),
+      formData.has("skipBackdrop") ? null : importTmdbArtwork(movie.backdrop_path, "movie-backdrop"),
+    ]);
     return {
       movie: {
-        tmdbId: movie.id,
         title: movie.title,
         overview: movie.overview,
-        posterPath: movie.poster_path ?? "",
-        backdropPath: movie.backdrop_path ?? "",
-        releaseDate: movie.release_date ?? "",
+        genres: movie.genres.map(({ name }) => name).join(", "),
+        releaseDate: movie.release_date,
         runtimeMinutes: movie.runtime ? String(movie.runtime) : "",
-        originalLanguage: movie.original_language ?? "",
-        genres: movie.genres.map((genre) => genre.name),
+        originalLanguage: movie.original_language,
       },
+      poster: poster.status === "fulfilled" ? poster.value : null,
+      backdrop: backdrop.status === "fulfilled" ? backdrop.value : null,
+      artworkWarning:
+        (movie.poster_path && !formData.has("skipPoster") && (poster.status !== "fulfilled" || !poster.value)) ||
+        (movie.backdrop_path && !formData.has("skipBackdrop") && (backdrop.status !== "fulfilled" || !backdrop.value))
+          ? "Movie details imported. Some artwork was unavailable and can be uploaded manually."
+          : null,
     };
   } catch (error) {
-    if (error instanceof Error) {
-      return { error: error.message };
-    }
-    throw error;
+    return {
+      error: error instanceof TMDBRequestError && error.status === 404
+        ? "No movie was found for that TMDB ID."
+        : "TMDB could not load the movie. Try again or enter the details manually.",
+    };
   }
 }
 

@@ -14,12 +14,8 @@ export class TMDBRequestError extends Error {
 }
 
 function getApiBaseUrl() {
-  const baseUrl = process.env.TMDB_BASE_URL?.replace(/\/+$/, "");
+  const baseUrl = process.env.TMDB_BASE_URL?.replace(/\/+$/, "") || "https://api.themoviedb.org/3";
   const apiKey = process.env.TMDB_API_KEY;
-
-  if (!baseUrl) {
-    throw new Error("TMDB_BASE_URL is not configured.");
-  }
 
   if (!apiKey) {
     throw new Error("TMDB_API_KEY is not configured.");
@@ -54,6 +50,8 @@ async function fetchTMDB<T>(path: string): Promise<T> {
 
   const response = await fetch(url, {
     headers: { Accept: "application/json" },
+    redirect: "error",
+    signal: AbortSignal.timeout(8_000),
     next: { revalidate: 3600 },
   });
 

@@ -121,10 +121,6 @@ export default async function AdminMovieDetailsPage({
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-500 dark:text-slate-400">TMDB ID</dt>
-              <dd className="mb-0 mt-1 font-medium">{movie.tmdbId ?? "Not set"}</dd>
-            </div>
-            <div>
               <dt className="text-xs text-slate-500 dark:text-slate-400">
                 Created
               </dt>

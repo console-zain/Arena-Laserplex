@@ -1,7 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Accessibility,
@@ -33,8 +32,6 @@ interface SeatMapProps {
   seats: readonly BookingSeatOption[];
   priceMinor: number;
   currency: string;
-  isAuthenticated: boolean;
-  resumeIntent?: string;
 }
 
 type VisibleSeatStatus = ShowtimeSeatStatus;
@@ -112,12 +109,8 @@ export function SeatMap({
   seats,
   priceMinor,
   currency,
-  isAuthenticated,
-  resumeIntent,
 }: SeatMapProps) {
   const router = useRouter();
-  const formRef = useRef<HTMLFormElement>(null);
-  const resumeAttemptedRef = useRef(false);
   const [actionState, formAction, isPending] = useActionState(
     createSeatHoldAction,
     initialActionState,
@@ -127,104 +120,9 @@ export function SeatMap({
   );
   const [idempotencyKey, setIdempotencyKey] = useState("");
   const [currentTime, setCurrentTime] = useState(0);
-  const [clientError, setClientError] = useState("");
-  const [resumeSubmissionPending, setResumeSubmissionPending] =
-    useState(false);
-
   useEffect(() => {
-    if (!resumeIntent) {
-      setIdempotencyKey(window.crypto.randomUUID());
-    }
-  }, [resumeIntent]);
-
-  useEffect(() => {
-    resumeAttemptedRef.current = false;
-  }, [resumeIntent]);
-
-  useEffect(() => {
-    if (!resumeIntent || !isAuthenticated || resumeAttemptedRef.current) {
-      return;
-    }
-
-    resumeAttemptedRef.current = true;
-    const failResume = (message: string) => {
-      setClientError(message);
-      setIdempotencyKey(window.crypto.randomUUID());
-    };
-
-    try {
-      const savedSelection = window.sessionStorage.getItem(
-        `arena-booking-intent-${resumeIntent}`,
-      );
-      if (!savedSelection) {
-        failResume(
-          "Your seat selection could not be restored. Please choose your seats again.",
-        );
-        return;
-      }
-
-      const parsed: unknown = JSON.parse(savedSelection);
-      if (!Array.isArray(parsed) || parsed.length === 0 || parsed.length > 240) {
-        failResume(
-          "Your seat selection could not be restored. Please choose your seats again.",
-        );
-        return;
-      }
-
-      const selectedIds = parsed.filter(
-        (seatId): seatId is string => typeof seatId === "string",
-      );
-      if (
-        selectedIds.length !== parsed.length ||
-        new Set(selectedIds).size !== selectedIds.length
-      ) {
-        failResume(
-          "Your seat selection could not be restored. Please choose your seats again.",
-        );
-        return;
-      }
-
-      const selectedSeats = seats.filter((seat) =>
-        selectedIds.includes(seat.id),
-      );
-      if (
-        selectedSeats.length !== selectedIds.length ||
-        selectedSeats.some((seat) => seat.status !== "AVAILABLE")
-      ) {
-        failResume(
-          "One or more selected seats are no longer available. Please choose again.",
-        );
-        return;
-      }
-
-      setClientError("");
-      setSelectedSeatIds(new Set(selectedIds));
-      setIdempotencyKey(resumeIntent);
-      setResumeSubmissionPending(true);
-    } catch {
-      failResume(
-        "Your seat selection could not be restored. Please choose your seats again.",
-      );
-    }
-  }, [isAuthenticated, resumeIntent, seats]);
-
-  useEffect(() => {
-    if (
-      !resumeSubmissionPending ||
-      idempotencyKey !== resumeIntent ||
-      selectedSeatIds.size === 0
-    ) {
-      return;
-    }
-
-    setResumeSubmissionPending(false);
-    formRef.current?.requestSubmit();
-  }, [
-    idempotencyKey,
-    resumeIntent,
-    resumeSubmissionPending,
-    selectedSeatIds,
-  ]);
+    setIdempotencyKey(window.crypto.randomUUID());
+  }, []);
 
   useEffect(() => {
     if (!actionState.error) {
@@ -289,7 +187,6 @@ export function SeatMap({
   }
 
   function toggleSeat(seatId: string) {
-    setClientError("");
     setSelectedSeatIds((current) => {
       const updated = new Set(current);
       if (updated.has(seatId)) {
@@ -299,25 +196,6 @@ export function SeatMap({
       }
       return updated;
     });
-  }
-
-  function handleContinue(event: FormEvent<HTMLFormElement>) {
-    setClientError("");
-    if (isAuthenticated) {
-      return;
-    }
-
-    try {
-      window.sessionStorage.setItem(
-        `arena-booking-intent-${idempotencyKey}`,
-        JSON.stringify([...selectedSeatIds]),
-      );
-    } catch {
-      event.preventDefault();
-      setClientError(
-        "Your browser could not save the selected seats. Allow session storage and try again.",
-      );
-    }
   }
 
   return (
@@ -377,8 +255,6 @@ export function SeatMap({
         <form
           action={formAction}
           className="mt-5 space-y-3"
-          onSubmit={handleContinue}
-          ref={formRef}
         >
           <input name="showtimeId" type="hidden" value={showtimeId} />
           <input
@@ -396,20 +272,10 @@ export function SeatMap({
               {actionState.error}
             </p>
           ) : null}
-          {clientError ? (
-            <p
-              aria-live="polite"
-              className="m-0 text-sm text-red-600 dark:text-red-400"
-              role="alert"
-            >
-              {clientError}
-            </p>
-          ) : null}
           <Button
             className="min-h-12 w-full"
             disabled={
               isPending ||
-              resumeSubmissionPending ||
               selectedSeatIds.size === 0 ||
               idempotencyKey.length === 0
             }

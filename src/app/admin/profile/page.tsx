@@ -15,7 +15,7 @@ export default async function AdminProfilePage() {
       <div>
         <h2 className="m-0 text-xl font-semibold">Admin profile</h2>
         <p className="mb-0 mt-1 text-sm text-slate-500 dark:text-slate-400">
-          The signed-in administrator profile for this workspace.
+          The demo administrator profile for this workspace.
         </p>
       </div>
       <div className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">

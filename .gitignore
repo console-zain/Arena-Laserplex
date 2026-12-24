@@ -7,6 +7,9 @@ out/
 build/
 coverage/
 *.tsbuildinfo
+/prisma/arena-demo.db*
+/prisma/.demo-auth-secret
+/.arena-media/
 npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*

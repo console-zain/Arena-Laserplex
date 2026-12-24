@@ -35,9 +35,6 @@ export default async function AdminUpcomingPage() {
           <p className="m-0 font-medium text-slate-900 dark:text-slate-100">
             {movie.title}
           </p>
-          <p className="mb-0 mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {movie.tmdbId ? `TMDB ID ${movie.tmdbId}` : "No TMDB ID"}
-          </p>
         </div>
       ),
     },

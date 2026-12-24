@@ -95,6 +95,14 @@ export function Hero({ slides }: HeroProps) {
         </div>
       ) : null}
       <div aria-hidden="true" className="home-feature-overlay" />
+      <div className="absolute right-6 top-24 z-10 flex max-w-[calc(100%-3rem)] flex-wrap items-center justify-end gap-3 sm:right-8 sm:top-28">
+        <p className="m-0 rounded-full bg-[var(--v3-surface)] px-3 py-2 text-sm font-medium text-[var(--v3-text-primary)]">
+          Portfolio demo · In testing
+        </p>
+        <Button asChild className="bg-[var(--v3-surface)]" variant="outline">
+          <Link href="/admin/dashboard" prefetch={false}>test Admin Page</Link>
+        </Button>
+      </div>
       {slide ? (
         <>
           <div className="home-content home-feature-content">

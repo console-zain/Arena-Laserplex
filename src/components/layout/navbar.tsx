@@ -115,10 +115,10 @@ export function Navbar() {
         <div className="navbar-actions">
           <ThemeToggle />
           <Link
-            aria-label="Account"
+            aria-label="My tickets"
             className="account-link"
             href="/my-account"
-            title="Account"
+            title="My tickets"
           >
             <UserRound aria-hidden="true" className="account-icon" size={19} />
           </Link>
@@ -197,7 +197,7 @@ export function Navbar() {
             onClick={() => setIsMenuOpen(false)}
             tabIndex={isMenuOpen ? undefined : -1}
           >
-            Account
+            My tickets
           </Link>
         </nav>
       </div>

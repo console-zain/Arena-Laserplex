@@ -1,25 +1,19 @@
+import { readFileSync } from "node:fs";
 import { betterAuth } from "better-auth";
+import { anonymous } from "better-auth/plugins";
 import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { nextCookies } from "better-auth/next-js";
 import { db } from "@/lib/db";
 import { siteConfig } from "@/config/site";
 
-const secret = process.env.BETTER_AUTH_SECRET;
-
-if (!secret || secret.length < 32) {
-  throw new Error("BETTER_AUTH_SECRET must contain at least 32 characters.");
-}
+const secret = readFileSync("prisma/.demo-auth-secret", "utf8");
 
 export const auth = betterAuth({
   appName: siteConfig.name,
-  baseURL: process.env.BETTER_AUTH_URL || siteConfig.url,
+  baseURL: siteConfig.url,
   secret,
-  database: prismaAdapter(db, { provider: "postgresql" }),
-  emailAndPassword: {
-    enabled: true,
-    minPasswordLength: 8,
-    maxPasswordLength: 128,
-  },
+  database: prismaAdapter(db, { provider: "sqlite" }),
+  emailAndPassword: { enabled: false },
   user: {
     additionalFields: {
       role: {
@@ -45,5 +39,11 @@ export const auth = betterAuth({
       generateId: "uuid",
     },
   },
-  plugins: [nextCookies()],
+  plugins: [
+    anonymous({
+      generateName: () => "Demo Guest",
+      disableDeleteAnonymousUser: true,
+    }),
+    nextCookies(),
+  ],
 });

@@ -165,6 +165,26 @@ export default async function AdminDashboardPage() {
 
   return (
     <div className="space-y-7">
+      <section
+        aria-labelledby="demo-guide-heading"
+        className="admin-form-card rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/70"
+      >
+        <h2 className="m-0 text-base font-semibold" id="demo-guide-heading">
+          Try the demo
+        </h2>
+        <ol className="mb-0 mt-3 list-decimal space-y-2 pl-5 text-sm">
+          <li>
+            <Link className="font-semibold underline underline-offset-4" href="/admin/movies/create">Create a movie</Link> first. Choose a release date of today or earlier and enter its runtime.
+          </li>
+          <li>
+            <Link className="font-semibold underline underline-offset-4" href="/admin/showtimes">Create a showtime</Link> for that movie. Choose a future start time to make it bookable.
+          </li>
+          <li>
+            Click <Link className="font-semibold underline underline-offset-4" href="/">Back to User Page</Link>, open the movie, and book a test ticket.
+          </li>
+        </ol>
+      </section>
+
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="m-0 text-sm text-slate-500 dark:text-slate-400">

@@ -1,7 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { isManagedMediaObjectKey } from "@/lib/media-keys";
 import { getMovieImageUrl } from "@/lib/movie-images";
-import { getImageUrl } from "@/server/services/media";
 import type { CinemaEvent } from "@/types/event";
 import type { NewsArticle } from "@/types/news";
 import type { PublicMovie } from "@/types/public-movie";
@@ -15,7 +14,7 @@ export function getStoredImageUrl(key: string | null): string {
     return "";
   }
   if (isManagedMediaObjectKey(key)) {
-    return getImageUrl(key) ?? "";
+    return `/api/media/${key}`;
   }
   if (key.startsWith("/") && !key.startsWith("//")) {
     return key;
@@ -24,18 +23,21 @@ export function getStoredImageUrl(key: string | null): string {
   throw new Error("The stored content image key is invalid.");
 }
 
+export function withMovieGenres<T extends { genres: Prisma.JsonValue }>(movie: T) {
+  const genres = Array.isArray(movie.genres)
+    ? movie.genres.filter((genre): genre is string => typeof genre === "string")
+    : [];
+  return { ...movie, genres };
+}
+
 export function toPublicMovie(
   movie: Prisma.MovieGetPayload<object>,
   screeningLanguages: string[] = [],
 ): PublicMovie {
   return {
-    ...movie,
-    posterUrl: isManagedMediaObjectKey(movie.posterPath ?? "")
-      ? getImageUrl(movie.posterPath)
-      : getMovieImageUrl(movie.posterPath),
-    backdropUrl: isManagedMediaObjectKey(movie.backdropPath ?? "")
-      ? getImageUrl(movie.backdropPath)
-      : getMovieImageUrl(movie.backdropPath, "original"),
+    ...withMovieGenres(movie),
+    posterUrl: getMovieImageUrl(movie.posterPath),
+    backdropUrl: getMovieImageUrl(movie.backdropPath),
     screeningLanguages,
   };
 }

@@ -11,13 +11,11 @@ const initialActionState: BookingActionState = {};
 
 interface ConfirmBookingButtonProps {
   bookingId: string;
-  returnTo: string;
   className?: string;
 }
 
 export function ConfirmBookingButton({
   bookingId,
-  returnTo,
   className,
 }: ConfirmBookingButtonProps) {
   const [state, formAction, isPending] = useActionState(
@@ -28,7 +26,6 @@ export function ConfirmBookingButton({
   return (
     <form action={formAction} className="space-y-3">
       <input name="bookingId" type="hidden" value={bookingId} />
-      <input name="returnTo" type="hidden" value={returnTo} />
       {isPending ? (
         <p aria-live="polite" className="sr-only">
           Confirming your booking.

@@ -14,7 +14,6 @@ import { Container } from "@/components/common/container";
 import { getCustomerBooking } from "@/server/services/bookings";
 import { movieLanguageLabel } from "@/lib/movie-language";
 import { requireCustomer } from "@/server/auth/guards";
-import { createBookingConfirmationReturnPath } from "@/server/auth/booking-return-to";
 import { bookingLookupSchema } from "@/server/validation/booking";
 
 export const metadata: Metadata = {
@@ -53,9 +52,7 @@ export default async function BookingConfirmationPage({
     notFound();
   }
 
-  const { user } = await requireCustomer(
-    createBookingConfirmationReturnPath(validBookingId.data),
-  );
+  const { user } = await requireCustomer();
   const validIds = bookingLookupSchema.safeParse({
     userId: user.id,
     bookingId: validBookingId.data,
@@ -86,7 +83,7 @@ export default async function BookingConfirmationPage({
             {booking.bookingReference}
           </h1>
           <p className="mb-0 mt-3 text-sm text-[var(--v3-text-secondary)]">
-            Keep this reference for your visit.
+            This is a test ticket for the portfolio demo.
           </p>
         </header>
 

@@ -60,16 +60,7 @@ function isScheduleConflict(error: unknown) {
     return false;
   }
 
-  if (error.code === "P2034") {
-    return true;
-  }
-
-  return (
-    error.code === "P2004" &&
-    JSON.stringify(error.meta).includes(
-      "Showtime_no_overlapping_scheduled_screen",
-    )
-  );
+  return error.code === "P2034" || error.code === "P1008";
 }
 
 async function assertScheduleAvailable(
@@ -251,19 +242,6 @@ export async function updateShowtime(input: UpdateShowtimeFormInput) {
   try {
     return await db.$transaction(
       async (transaction) => {
-        const lockedShowtimes = await transaction.$queryRaw<{ id: string }[]>(
-          Prisma.sql`
-            SELECT "id"
-            FROM "Showtime"
-            WHERE "id" = ${input.showtimeId}::uuid
-            FOR UPDATE
-          `,
-        );
-
-        if (lockedShowtimes.length === 0) {
-          throw new ShowtimeServiceError("This showtime no longer exists.");
-        }
-
         const existing = await transaction.showtime.findUnique({
           where: { id: input.showtimeId },
           select: {

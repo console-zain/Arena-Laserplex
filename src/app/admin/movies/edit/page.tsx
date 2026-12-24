@@ -37,7 +37,7 @@ export default async function EditMoviePage({
           tmdbId: movie.tmdbId?.toString() ?? "",
           title: movie.title,
           overview: movie.overview,
-          genres: movie.genres,
+          genres: movie.genres.join(", "),
           releaseDate: movie.releaseDate?.toISOString().slice(0, 10) ?? "",
           posterPath: movie.posterPath ?? "",
           backdropPath: movie.backdropPath ?? "",

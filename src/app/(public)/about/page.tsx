@@ -156,6 +156,17 @@ export default function AboutPage() {
           </div>
         </Container>
       </section>
+      <section aria-labelledby="movie-data-credits" className="border-t border-[var(--v3-border)] py-8">
+        <Container>
+          <h2 className="mt-0 text-base font-semibold" id="movie-data-credits">Movie data credits</h2>
+          <a className="inline-flex rounded-sm focus-visible:outline focus-visible:outline-2" href="https://www.themoviedb.org">
+            <Image alt="The Movie Database" height={18} src="/images/tmdb-logo.svg" width={138} />
+          </a>
+          <p className="mb-0 mt-2 text-sm text-[var(--v3-text-secondary)]">
+            This product uses the TMDB API but is not endorsed or certified by TMDB.
+          </p>
+        </Container>
+      </section>
     </main>
   );
 }

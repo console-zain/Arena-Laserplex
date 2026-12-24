@@ -3,22 +3,22 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider = "sqlite"
+  url      = "file:./arena-demo.db"
 }
 
 model User {
-  id                   String                @id @default(uuid()) @db.Uuid
+  id                   String                @id @default(uuid())
   email                String                @unique
   name                 String
   image                String?
   emailVerified        Boolean               @default(false)
+  isAnonymous          Boolean               @default(false)
   role                 UserRole              @default(CUSTOMER)
   status               UserStatus            @default(ACTIVE)
-  emailVerifiedAt      DateTime?             @db.Timestamptz(6)
-  createdAt            DateTime              @default(now()) @db.Timestamptz(6)
-  updatedAt            DateTime              @updatedAt @db.Timestamptz(6)
+  emailVerifiedAt      DateTime?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
   bookings             Booking[]
   authoredEvents       Event[]               @relation("EventAuthor")
   createdMovies        Movie[]               @relation("MovieCreator")
@@ -32,14 +32,14 @@ model User {
 }
 
 model Session {
-  id        String   @id @default(uuid()) @db.Uuid
-  expiresAt DateTime @db.Timestamptz(6)
+  id        String   @id @default(uuid())
+  expiresAt DateTime
   token     String   @unique
-  createdAt DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   ipAddress String?
   userAgent String?
-  userId    String   @db.Uuid
+  userId    String
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -47,19 +47,19 @@ model Session {
 }
 
 model Account {
-  id                    String    @id @default(uuid()) @db.Uuid
+  id                    String    @id @default(uuid())
   accountId             String
   providerId            String
-  userId                String    @db.Uuid
-  accessToken           String?   @db.Text
-  refreshToken          String?   @db.Text
-  idToken               String?   @db.Text
-  accessTokenExpiresAt  DateTime? @db.Timestamptz(6)
-  refreshTokenExpiresAt DateTime? @db.Timestamptz(6)
+  userId                String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
   scope                 String?
-  password              String?   @db.Text
-  createdAt             DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt             DateTime  @updatedAt @db.Timestamptz(6)
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -68,34 +68,34 @@ model Account {
 }
 
 model Verification {
-  id         String   @id @default(uuid()) @db.Uuid
+  id         String   @id @default(uuid())
   identifier String
-  value      String   @db.Text
-  expiresAt  DateTime @db.Timestamptz(6)
-  createdAt  DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt  DateTime @updatedAt @db.Timestamptz(6)
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   @@index([identifier])
 }
 
 model Movie {
-  id               String      @id @default(uuid()) @db.Uuid
+  id               String      @id @default(uuid())
   tmdbId           Int?        @unique
   slug             String      @unique
   title            String
   overview         String
-  genres           String[]    @default([])
+  genres           Json        @default("[]")
   posterPath       String?
   backdropPath     String?
   runtimeMinutes   Int?
-  releaseDate      DateTime?   @db.Date
-  originalLanguage String?     @db.VarChar(10)
+  releaseDate      DateTime?
+  originalLanguage String?
   status           MovieStatus @default(DRAFT)
-  publishedAt      DateTime?   @db.Timestamptz(6)
-  tmdbSyncedAt     DateTime?   @db.Timestamptz(6)
-  createdById      String?     @db.Uuid
-  createdAt        DateTime    @default(now()) @db.Timestamptz(6)
-  updatedAt        DateTime    @updatedAt @db.Timestamptz(6)
+  publishedAt      DateTime?
+  tmdbSyncedAt     DateTime?
+  createdById      String?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
   createdBy        User?       @relation("MovieCreator", fields: [createdById], references: [id])
   showtimes        Showtime[]
 
@@ -104,13 +104,13 @@ model Movie {
 }
 
 model Screen {
-  id        String     @id @default(uuid()) @db.Uuid
+  id        String     @id @default(uuid())
   code      ScreenCode @unique
   name      String
   capacity  Int
   isActive  Boolean    @default(true)
-  createdAt DateTime   @default(now()) @db.Timestamptz(6)
-  updatedAt DateTime   @updatedAt @db.Timestamptz(6)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
   events    Event[]
   seats     Seat[]
   showtimes Showtime[]
@@ -119,14 +119,14 @@ model Screen {
 }
 
 model Seat {
-  id            String         @id @default(uuid()) @db.Uuid
-  screenId      String         @db.Uuid
-  rowLabel      String         @db.VarChar(8)
+  id            String         @id @default(uuid())
+  screenId      String
+  rowLabel      String
   seatNumber    Int
   type          SeatType       @default(STANDARD)
   isActive      Boolean        @default(true)
-  createdAt     DateTime       @default(now()) @db.Timestamptz(6)
-  updatedAt     DateTime       @updatedAt @db.Timestamptz(6)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
   screen        Screen         @relation(fields: [screenId], references: [id])
   showtimeSeats ShowtimeSeat[]
 
@@ -135,18 +135,18 @@ model Seat {
 }
 
 model Showtime {
-  id             String         @id @default(uuid()) @db.Uuid
-  movieId        String         @db.Uuid
-  screenId       String         @db.Uuid
-  startsAt       DateTime       @db.Timestamptz(6)
-  endsAt         DateTime       @db.Timestamptz(6)
+  id             String         @id @default(uuid())
+  movieId        String
+  screenId       String
+  startsAt       DateTime
+  endsAt         DateTime
   status         ShowtimeStatus @default(SCHEDULED)
   basePriceMinor Int
-  currency       String         @db.Char(3)
-  language       String         @db.VarChar(10)
-  createdById    String?        @db.Uuid
-  createdAt      DateTime       @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime       @updatedAt @db.Timestamptz(6)
+  currency       String
+  language       String
+  createdById    String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
   bookings       Booking[]
   createdBy      User?          @relation("ShowtimeCreator", fields: [createdById], references: [id])
   movie          Movie          @relation(fields: [movieId], references: [id])
@@ -159,14 +159,14 @@ model Showtime {
 }
 
 model ShowtimeSeat {
-  id             String             @id @default(uuid()) @db.Uuid
-  showtimeId     String             @db.Uuid
-  seatId         String             @db.Uuid
+  id             String             @id @default(uuid())
+  showtimeId     String
+  seatId         String
   status         ShowtimeSeatStatus @default(AVAILABLE)
-  holdExpiresAt  DateTime?          @db.Timestamptz(6)
-  bookingId      String?            @db.Uuid
-  createdAt      DateTime           @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime           @updatedAt @db.Timestamptz(6)
+  holdExpiresAt  DateTime?
+  bookingId      String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
   bookingSeats   BookingSeat[]
   currentBooking Booking?           @relation("CurrentSeatBooking", fields: [bookingId], references: [id])
   seat           Seat               @relation(fields: [seatId], references: [id])
@@ -179,21 +179,21 @@ model ShowtimeSeat {
 }
 
 model Booking {
-  id                   String                @id @default(uuid()) @db.Uuid
+  id                   String                @id @default(uuid())
   bookingReference     String                @unique
-  userId               String                @db.Uuid
-  showtimeId           String                @db.Uuid
+  userId               String
+  showtimeId           String
   status               BookingStatus         @default(PENDING_PAYMENT)
   idempotencyKey       String
   subtotalMinor        Int
   discountMinor        Int                   @default(0)
   taxMinor             Int                   @default(0)
   totalMinor           Int
-  currency             String                @db.Char(3)
-  promotionId          String?               @db.Uuid
-  holdExpiresAt        DateTime?             @db.Timestamptz(6)
-  createdAt            DateTime              @default(now()) @db.Timestamptz(6)
-  updatedAt            DateTime              @updatedAt @db.Timestamptz(6)
+  currency             String
+  promotionId          String?
+  holdExpiresAt        DateTime?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
   promotion            Promotion?            @relation(fields: [promotionId], references: [id])
   showtime             Showtime              @relation(fields: [showtimeId], references: [id])
   user                 User                  @relation(fields: [userId], references: [id])
@@ -208,12 +208,12 @@ model Booking {
 }
 
 model BookingSeat {
-  id             String       @id @default(uuid()) @db.Uuid
-  bookingId      String       @db.Uuid
-  showtimeSeatId String       @db.Uuid
-  seatLabel      String       @db.VarChar(24)
+  id             String       @id @default(uuid())
+  bookingId      String
+  showtimeSeatId String
+  seatLabel      String
   priceMinor     Int
-  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  createdAt      DateTime     @default(now())
   booking        Booking      @relation(fields: [bookingId], references: [id])
   showtimeSeat   ShowtimeSeat @relation(fields: [showtimeSeatId], references: [id])
 
@@ -222,22 +222,22 @@ model BookingSeat {
 }
 
 model Event {
-  id          String      @id @default(uuid()) @db.Uuid
+  id          String      @id @default(uuid())
   slug        String      @unique
   title       String
   category    String
   summary     String
   body        String
   imageKey    String?
-  startsAt    DateTime    @db.Timestamptz(6)
-  endsAt      DateTime?   @db.Timestamptz(6)
+  startsAt    DateTime
+  endsAt      DateTime?
   timeZone    String
-  screenId    String?     @db.Uuid
+  screenId    String?
   status      EventStatus @default(DRAFT)
-  publishedAt DateTime?   @db.Timestamptz(6)
-  authorId    String?     @db.Uuid
-  createdAt   DateTime    @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime    @updatedAt @db.Timestamptz(6)
+  publishedAt DateTime?
+  authorId    String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
   author      User?       @relation("EventAuthor", fields: [authorId], references: [id])
   screen      Screen?     @relation(fields: [screenId], references: [id])
 
@@ -246,7 +246,7 @@ model Event {
 }
 
 model News {
-  id          String     @id @default(uuid()) @db.Uuid
+  id          String     @id @default(uuid())
   slug        String     @unique
   title       String
   excerpt     String
@@ -255,10 +255,10 @@ model News {
   imageKey    String?
   status      NewsStatus @default(DRAFT)
   featured    Boolean    @default(false)
-  publishedAt DateTime?  @db.Timestamptz(6)
-  authorId    String?    @db.Uuid
-  createdAt   DateTime   @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime   @updatedAt @db.Timestamptz(6)
+  publishedAt DateTime?
+  authorId    String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
   author      User?      @relation("NewsAuthor", fields: [authorId], references: [id])
 
   @@index([status, publishedAt])
@@ -266,21 +266,21 @@ model News {
 }
 
 model Promotion {
-  id                   String                @id @default(uuid()) @db.Uuid
+  id                   String                @id @default(uuid())
   code                 String?               @unique
   name                 String
   description          String
   imageKey             String?
   discountType         DiscountType
   discountValue        Int
-  startsAt             DateTime              @db.Timestamptz(6)
-  endsAt               DateTime              @db.Timestamptz(6)
+  startsAt             DateTime
+  endsAt               DateTime
   status               PromotionStatus       @default(DRAFT)
   totalRedemptionLimit Int?
   perUserLimit         Int?
   minimumSpendMinor    Int?
-  createdAt            DateTime              @default(now()) @db.Timestamptz(6)
-  updatedAt            DateTime              @updatedAt @db.Timestamptz(6)
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
   bookings             Booking[]
   redemptions          PromotionRedemption[]
 
@@ -288,12 +288,12 @@ model Promotion {
 }
 
 model PromotionRedemption {
-  id            String    @id @default(uuid()) @db.Uuid
-  promotionId   String    @db.Uuid
-  bookingId     String    @db.Uuid
-  userId        String    @db.Uuid
+  id            String    @id @default(uuid())
+  promotionId   String
+  bookingId     String
+  userId        String
   discountMinor Int
-  redeemedAt    DateTime  @default(now()) @db.Timestamptz(6)
+  redeemedAt    DateTime  @default(now())
   booking       Booking   @relation(fields: [bookingId], references: [id])
   promotion     Promotion @relation(fields: [promotionId], references: [id])
   user          User      @relation(fields: [userId], references: [id])
@@ -315,7 +315,7 @@ model CinemaSettings {
   xUrl         String?
   whatsappUrl  String?
   facebookUrl  String?
-  updatedAt    DateTime @updatedAt @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt
 }
 
 enum UserRole {

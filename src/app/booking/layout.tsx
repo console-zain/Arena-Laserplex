@@ -33,6 +33,9 @@ export default function BookingLayout({ children }: { children: ReactNode }) {
         id="booking-main-content"
         tabIndex={-1}
       >
+        <p className="m-0 border-b border-[var(--v3-border)] px-4 py-3 text-center text-sm text-[var(--v3-text-secondary)]">
+          Portfolio demo · In testing. Tickets are for demonstration only.
+        </p>
         {children}
       </div>
     </div>

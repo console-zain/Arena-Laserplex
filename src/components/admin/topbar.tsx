@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import type { RefObject } from "react";
 import { useTheme } from "next-themes";
 import { Menu, Moon, Sun, UserRound } from "lucide-react";
-import { logoutAction } from "@/server/auth/actions";
 
 interface TopbarProps {
   title: string;
@@ -55,6 +54,12 @@ export function Topbar({
       </div>
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+        <Link
+          className="admin-icon-button inline-flex min-h-11 items-center whitespace-nowrap rounded-md border px-3 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500"
+          href="/"
+        >
+          Back to User Page
+        </Link>
         <button
           aria-label={
             mounted
@@ -96,14 +101,6 @@ export function Topbar({
               <UserRound aria-hidden="true" size={16} />
               Profile settings
             </Link>
-            <form action={logoutAction}>
-              <button
-                className="w-full rounded-md px-3 py-2 text-left text-sm text-slate-500 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 dark:text-slate-400 dark:hover:bg-slate-800"
-                type="submit"
-              >
-                Sign out
-              </button>
-            </form>
           </div>
         </details>
       </div>

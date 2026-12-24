@@ -1,14 +1,7 @@
-export function getMovieImageUrl(
-  path: string | null,
-  size: "w500" | "w1280" | "original" = "w500",
-) {
-  if (!path) {
-    return null;
-  }
+import { isManagedMediaObjectKey } from "@/lib/media-keys";
 
-  if (path.startsWith("/images/")) {
-    return path;
-  }
-
-  return `https://image.tmdb.org/t/p/${size}${path}`;
+export function getMovieImageUrl(path: string | null) {
+  if (!path) return null;
+  if (isManagedMediaObjectKey(path)) return `/api/media/${path}`;
+  return path.startsWith("/images/") ? path : null;
 }

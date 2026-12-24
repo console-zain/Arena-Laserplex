@@ -4,11 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import {
-  createBookingReturnPath,
-  getSafeBookingReturnTo,
-} from "@/server/auth/booking-return-to";
-import { requireCustomer } from "@/server/auth/guards";
+import { getDemoCustomer, requireCustomer } from "@/server/auth/guards";
 import {
   BookingServiceError,
   createBooking,
@@ -55,23 +51,12 @@ export async function createSeatHoldAction(
     return { error: firstValidationMessage(intent.error) };
   }
 
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session || session.user.status !== "ACTIVE") {
-    const returnTo = createBookingReturnPath(
-      intent.data.showtimeId,
-      intent.data.idempotencyKey,
-    );
-    redirect(`/login?returnTo=${encodeURIComponent(returnTo)}`);
-  }
-
-  if (session.user.role !== "CUSTOMER") {
-    redirect("/admin/dashboard");
-  }
+  const user = (await getDemoCustomer()) ??
+    (await auth.api.signInAnonymous({ headers: await headers() })).user;
 
   const parsed = seatHoldSchema.safeParse({
     ...intent.data,
-    userId: session.user.id,
+    userId: user.id,
   });
 
   if (!parsed.success) {
@@ -100,8 +85,7 @@ export async function createBookingAction(
   _previousState: BookingActionState,
   formData: FormData,
 ): Promise<BookingActionState> {
-  const returnTo = getSafeBookingReturnTo(formData.get("returnTo"));
-  const { user } = await requireCustomer(returnTo ?? undefined);
+  const { user } = await requireCustomer();
   const parsed = confirmBookingSchema.safeParse({
     userId: user.id,
     bookingId: formData.get("bookingId"),

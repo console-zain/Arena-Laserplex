@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { slugify } from "@/lib/slug";
-import { toPublicMovie } from "@/lib/public-content";
+import { toPublicMovie, withMovieGenres } from "@/lib/public-content";
 import {
   createMovie,
   deleteMovieWithUnusedShowtimes,
@@ -22,7 +22,7 @@ export function listAdminMovies() {
       releaseDate: { lte: now },
     },
     orderBy: { updatedAt: "desc" },
-  });
+  }).then((movies) => movies.map(withMovieGenres));
 }
 
 export function listAdminUpcomingMovies() {
@@ -32,7 +32,7 @@ export function listAdminUpcomingMovies() {
       status: "PUBLISHED",
     },
     orderBy: [{ releaseDate: "asc" }, { title: "asc" }],
-  });
+  }).then((movies) => movies.map(withMovieGenres));
 }
 
 export function listMoviesAvailableForShowtimes() {
@@ -128,12 +128,7 @@ export function listPublishedComingSoonMovies(take?: number) {
 }
 
 export function findMovieByIdForAdmin(id: string) {
-  return findMovieById(id);
-}
-
-function movieSlug(title: string, tmdbId: number | null) {
-  const base = slugify(title);
-  return tmdbId ? `${base}-${tmdbId}` : base;
+  return findMovieById(id).then((movie) => movie ? withMovieGenres(movie) : null);
 }
 
 async function insertMovieRecord(
@@ -143,9 +138,9 @@ async function insertMovieRecord(
 ) {
   try {
     return await createMovie({
-      slug: movieSlug(input.title, input.tmdbId),
-      title: input.title,
+      slug: slugify(input.title),
       tmdbId: input.tmdbId,
+      title: input.title,
       overview: input.overview,
       genres: input.genres,
       releaseDate: input.releaseDate,
@@ -153,7 +148,6 @@ async function insertMovieRecord(
       backdropPath: input.backdropPath,
       runtimeMinutes: input.runtimeMinutes,
       originalLanguage: input.originalLanguage,
-      tmdbSyncedAt: input.tmdbId ? new Date() : null,
       ...(publish
         ? { status: "PUBLISHED" as const, publishedAt: new Date() }
         : {}),
@@ -204,9 +198,9 @@ export async function updateMovieRecord(
     return await updateMovie(
       { id },
       {
-        slug: movieSlug(input.title, input.tmdbId),
+        slug: slugify(input.title),
+        tmdbId: input.tmdbId ?? null,
         title: input.title,
-        tmdbId: input.tmdbId,
         overview: input.overview,
         genres: input.genres,
         releaseDate: input.releaseDate,
@@ -214,7 +208,6 @@ export async function updateMovieRecord(
         backdropPath: input.backdropPath,
         runtimeMinutes: input.runtimeMinutes,
         originalLanguage: input.originalLanguage,
-        tmdbSyncedAt: input.tmdbId ? new Date() : null,
       },
     );
   } catch (error) {

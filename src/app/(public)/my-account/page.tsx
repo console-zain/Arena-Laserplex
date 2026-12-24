@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/common/button";
-import { Card, CardContent } from "@/components/common/card";
 import { Container } from "@/components/common/container";
 import { PageHeader } from "@/components/common/page-header";
 import { SectionTitle } from "@/components/common/section-title";
@@ -10,27 +9,20 @@ import {
   partitionAccountBookings,
 } from "@/components/account/booking-list";
 import { siteConfig } from "@/config/site";
-import { logoutAction } from "@/server/auth/actions";
-import { requireCustomer } from "@/server/auth/guards";
+import { getDemoCustomer } from "@/server/auth/guards";
 import { getCustomerBookingHistory } from "@/server/services/bookings";
 
 export const metadata: Metadata = {
-  title: "My Account",
+  title: "My tickets",
   description: `Manage your ${siteConfig.name} account.`,
   robots: { index: false, follow: false },
 };
 
 export default async function MyAccountPage() {
-  const { user } = await requireCustomer();
-  const bookings = await getCustomerBookingHistory(user.id);
+  const user = await getDemoCustomer();
+  const bookings = user ? await getCustomerBookingHistory(user.id) : [];
   const now = new Date();
   const { upcoming, history } = partitionAccountBookings(bookings, now);
-  const memberSince = new Intl.DateTimeFormat("en", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(user.createdAt);
-
   return (
     <main className="!m-0 !w-full !max-w-none !p-0">
       <Container className="py-8 sm:py-12">
@@ -38,16 +30,11 @@ export default async function MyAccountPage() {
           <PageHeader
             breadcrumbs={[
               { label: "Home", href: "/" },
-              { label: "My Account" },
+              { label: "My tickets" },
             ]}
-            description={`Welcome back, ${user.name}.`}
-            title="My account"
+            description="Demo tickets linked to this browser."
+            title="My tickets"
           />
-          <form action={logoutAction}>
-            <Button type="submit" variant="outline">
-              Sign out
-            </Button>
-          </form>
         </div>
 
         <section aria-labelledby="upcoming-bookings-title" className="mt-10">
@@ -96,40 +83,6 @@ export default async function MyAccountPage() {
           </div>
         ) : null}
 
-        <section
-          aria-labelledby="account-information-title"
-          className="mt-12 border-t border-[var(--v3-border)] pt-10"
-        >
-          <SectionTitle
-            className="mb-6"
-            title="Personal information"
-            titleId="account-information-title"
-          />
-          <Card>
-            <CardContent>
-              <dl className="grid gap-5 sm:grid-cols-3">
-                <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wider text-[var(--v3-text-muted)]">
-                    Full name
-                  </dt>
-                  <dd className="mb-0 mt-2">{user.name}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wider text-[var(--v3-text-muted)]">
-                    Email address
-                  </dt>
-                  <dd className="mb-0 mt-2 break-all">{user.email}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wider text-[var(--v3-text-muted)]">
-                    Member since
-                  </dt>
-                  <dd className="mb-0 mt-2">{memberSince}</dd>
-                </div>
-              </dl>
-            </CardContent>
-          </Card>
-        </section>
       </Container>
     </main>
   );

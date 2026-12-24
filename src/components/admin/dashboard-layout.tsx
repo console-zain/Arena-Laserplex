@@ -98,7 +98,12 @@ export function DashboardLayout({
             id="admin-main-content"
             tabIndex={-1}
           >
-            <div className="mx-auto w-full max-w-[1440px]">{children}</div>
+            <div className="mx-auto w-full max-w-[1440px]">
+              <p className="mb-5 mt-0 text-sm text-slate-400">
+                Portfolio demo · In testing. Changes are saved to the local demo database.
+              </p>
+              {children}
+            </div>
           </main>
           <footer className="admin-footer border-t border-slate-200 px-4 py-4 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-500 sm:px-6 lg:px-8">
             Arena Laserplex <span aria-hidden="true">·</span> Admin workspace

@@ -20,8 +20,8 @@ const footerGroups = [
     ],
   },
   {
-    label: "Account",
-    links: [{ label: "My account", href: "/my-account" }],
+    label: "Tickets",
+    links: [{ label: "My tickets", href: "/my-account" }],
   },
   {
     label: "Policies",

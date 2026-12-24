@@ -1,4 +1,6 @@
 import { PrismaClient, type Prisma } from "@prisma/client";
+import { randomBytes } from "node:crypto";
+import { writeFile } from "node:fs/promises";
 
 const prisma = new PrismaClient();
 
@@ -46,7 +48,14 @@ async function seedScreen(layout: (typeof screenLayouts)[number]) {
     }
   }
 
-  await prisma.seat.createMany({ data: seats, skipDuplicates: true });
+  const existing = await prisma.seat.findMany({
+    where: { screenId: screen.id },
+    select: { rowLabel: true, seatNumber: true },
+  });
+  const existingLabels = new Set(existing.map((seat) => `${seat.rowLabel}-${seat.seatNumber}`));
+  await prisma.seat.createMany({
+    data: seats.filter((seat) => !existingLabels.has(`${seat.rowLabel}-${seat.seatNumber}`)),
+  });
 
   const activeSeatCount = await prisma.seat.count({
     where: { screenId: screen.id, isActive: true },
@@ -60,6 +69,19 @@ async function seedScreen(layout: (typeof screenLayouts)[number]) {
 }
 
 async function main() {
+  await writeFile("prisma/.demo-auth-secret", randomBytes(32).toString("hex"), {
+    flag: "wx",
+    mode: 0o600,
+  }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== "EEXIST") throw error;
+  });
+
+  await prisma.user.upsert({
+    where: { email: "admin@arena-demo.invalid" },
+    update: {},
+    create: { name: "Demo Admin", email: "admin@arena-demo.invalid", role: "ADMIN" },
+  });
+
   for (const layout of screenLayouts) {
     await seedScreen(layout);
   }

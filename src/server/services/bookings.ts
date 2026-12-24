@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { Prisma } from "@prisma/client";
-import type { ShowtimeSeatStatus } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import {
   bookingLookupSchema,
@@ -12,16 +11,9 @@ import {
 } from "@/server/validation/booking";
 
 const HOLD_DURATION_MS = 10 * 60 * 1000;
-const MAX_POSTGRES_INTEGER = 2_147_483_647;
+const MAX_PRISMA_INTEGER = 2_147_483_647;
 
 type TransactionClient = Prisma.TransactionClient;
-
-interface LockedShowtimeSeat {
-  id: string;
-  seatId: string;
-  status: ShowtimeSeatStatus;
-  holdExpiresAt: Date | null;
-}
 
 const customerBookingInclude = {
   showtime: {
@@ -92,23 +84,7 @@ async function releaseExpiredHoldsInTransaction(
   return expired.count;
 }
 
-async function lockCustomer(
-  transaction: TransactionClient,
-  userId: string,
-) {
-  const lockedUsers = await transaction.$queryRaw<{ id: string }[]>(
-    Prisma.sql`
-      SELECT "id"
-      FROM "User"
-      WHERE "id" = ${userId}::uuid
-      FOR UPDATE
-    `,
-  );
-
-  if (lockedUsers.length === 0) {
-    throw new BookingServiceError("Your customer account is unavailable.");
-  }
-
+async function assertCustomer(transaction: TransactionClient, userId: string) {
   const user = await transaction.user.findUnique({
     where: { id: userId },
     select: { role: true, status: true },
@@ -117,41 +93,6 @@ async function lockCustomer(
   if (!user || user.status !== "ACTIVE" || user.role !== "CUSTOMER") {
     throw new BookingServiceError("Your customer account is unavailable.");
   }
-}
-
-async function lockSelectedShowtimeSeats(
-  transaction: TransactionClient,
-  showtimeId: string,
-  seatIds: readonly string[],
-) {
-  const seatIdParameters = Prisma.join(
-    seatIds.map((seatId) => Prisma.sql`${seatId}::uuid`),
-  );
-
-  return transaction.$queryRaw<LockedShowtimeSeat[]>(Prisma.sql`
-    SELECT "id", "seatId", "status", "holdExpiresAt"
-    FROM "ShowtimeSeat"
-    WHERE "showtimeId" = ${showtimeId}::uuid
-      AND "seatId" IN (${seatIdParameters})
-    ORDER BY "seatId"
-    FOR UPDATE
-  `);
-}
-
-async function lockShowtime(
-  transaction: TransactionClient,
-  showtimeId: string,
-) {
-  const lockedShowtimes = await transaction.$queryRaw<{ id: string }[]>(
-    Prisma.sql`
-      SELECT "id"
-      FROM "Showtime"
-      WHERE "id" = ${showtimeId}::uuid
-      FOR UPDATE
-    `,
-  );
-
-  return lockedShowtimes.length > 0;
 }
 
 function createBookingReference() {
@@ -177,7 +118,7 @@ export async function createSeatHold(input: SeatHoldInput) {
     async (transaction) => {
       const now = new Date();
       await releaseExpiredHoldsInTransaction(transaction, now);
-      await lockCustomer(transaction, userId);
+      await assertCustomer(transaction, userId);
 
       const existingRequest = await transaction.booking.findUnique({
         where: {
@@ -241,12 +182,6 @@ export async function createSeatHold(input: SeatHoldInput) {
         );
       }
 
-      if (!(await lockShowtime(transaction, showtimeId))) {
-        throw new BookingServiceError(
-          "This showtime is no longer available for booking.",
-        );
-      }
-
       const showtime = await transaction.showtime.findUnique({
         where: { id: showtimeId },
         select: {
@@ -272,26 +207,8 @@ export async function createSeatHold(input: SeatHoldInput) {
         );
       }
 
-      const lockedSeats = await lockSelectedShowtimeSeats(
-        transaction,
-        showtimeId,
-        seatIds,
-      );
-
-      if (lockedSeats.length !== seatIds.length) {
-        throw new BookingServiceError(
-          "One or more selected seats do not belong to this showtime.",
-        );
-      }
-
-      if (lockedSeats.some((seat) => seat.status !== "AVAILABLE")) {
-        throw new BookingServiceError(
-          "One or more selected seats are no longer available. Refresh and choose again.",
-        );
-      }
-
       const seatInventory = await transaction.showtimeSeat.findMany({
-        where: { id: { in: lockedSeats.map((seat) => seat.id) } },
+        where: { showtimeId, seatId: { in: seatIds } },
         include: {
           seat: {
             select: {
@@ -305,14 +222,17 @@ export async function createSeatHold(input: SeatHoldInput) {
       });
 
       if (
-        seatInventory.length !== lockedSeats.length ||
-        seatInventory.some(
-          ({ seat }) =>
-            !seat.isActive || seat.screenId !== showtime.screen.id,
-        )
+        seatInventory.length !== seatIds.length ||
+        seatInventory.some(({ seat }) => !seat.isActive || seat.screenId !== showtime.screen.id)
       ) {
         throw new BookingServiceError(
-          "One or more selected seats are no longer part of this screen's active layout.",
+          "One or more selected seats do not belong to this screen's active layout.",
+        );
+      }
+
+      if (seatInventory.some((seat) => seat.status !== "AVAILABLE")) {
+        throw new BookingServiceError(
+          "One or more selected seats are no longer available. Refresh and choose again.",
         );
       }
 
@@ -320,7 +240,7 @@ export async function createSeatHold(input: SeatHoldInput) {
 
       if (
         !Number.isSafeInteger(subtotalMinor) ||
-        subtotalMinor > MAX_POSTGRES_INTEGER
+        subtotalMinor > MAX_PRISMA_INTEGER
       ) {
         throw new BookingServiceError(
           "The selected seat total exceeds the supported booking amount.",
@@ -350,7 +270,7 @@ export async function createSeatHold(input: SeatHoldInput) {
 
       const heldSeats = await transaction.showtimeSeat.updateMany({
         where: {
-          id: { in: lockedSeats.map((seat) => seat.id) },
+          id: { in: seatInventory.map((seat) => seat.id) },
           status: "AVAILABLE",
         },
         data: {
@@ -360,7 +280,7 @@ export async function createSeatHold(input: SeatHoldInput) {
         },
       });
 
-      if (heldSeats.count !== lockedSeats.length) {
+      if (heldSeats.count !== seatInventory.length) {
         throw new BookingServiceError(
           "Seat availability changed while creating the hold. Try again.",
         );
@@ -368,7 +288,6 @@ export async function createSeatHold(input: SeatHoldInput) {
 
       return booking;
     },
-    { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
   );
 }
 
@@ -384,31 +303,6 @@ export async function createBooking(input: ConfirmBookingInput) {
     async (transaction) => {
       const now = new Date();
       await releaseExpiredHoldsInTransaction(transaction, now);
-
-      const initialBooking = await transaction.booking.findUnique({
-        where: { id: bookingId },
-        select: { showtimeId: true },
-      });
-
-      if (
-        !initialBooking ||
-        !(await lockShowtime(transaction, initialBooking.showtimeId))
-      ) {
-        return { error: "This booking could not be found." } as const;
-      }
-
-      const lockedBookings = await transaction.$queryRaw<{ id: string }[]>(
-        Prisma.sql`
-          SELECT "id"
-          FROM "Booking"
-          WHERE "id" = ${bookingId}::uuid
-          FOR UPDATE
-        `,
-      );
-
-      if (lockedBookings.length === 0) {
-        return { error: "This booking could not be found." } as const;
-      }
 
       const booking = await transaction.booking.findUnique({
         where: { id: bookingId },
@@ -479,15 +373,10 @@ export async function createBooking(input: ConfirmBookingInput) {
         } as const;
       }
 
-      const lockedSeats = await transaction.$queryRaw<
-        { id: string; status: ShowtimeSeatStatus; holdExpiresAt: Date | null }[]
-      >(Prisma.sql`
-        SELECT "id", "status", "holdExpiresAt"
-        FROM "ShowtimeSeat"
-        WHERE "bookingId" = ${booking.id}::uuid
-        ORDER BY "id"
-        FOR UPDATE
-      `);
+      const lockedSeats = await transaction.showtimeSeat.findMany({
+        where: { bookingId: booking.id },
+        select: { id: true, status: true, holdExpiresAt: true },
+      });
 
       if (
         lockedSeats.length !== booking.seats.length ||
@@ -530,7 +419,6 @@ export async function createBooking(input: ConfirmBookingInput) {
 
       return { bookingId: booking.id } as const;
     },
-    { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
   );
 
   if ("error" in result) {
@@ -590,28 +478,6 @@ export async function cancelBookingForAdmin(bookingId: string) {
   }
 
   await db.$transaction(async (transaction) => {
-    const initialBooking = await transaction.booking.findUnique({
-      where: { id: parsedId.data },
-      select: { showtimeId: true },
-    });
-
-    if (!initialBooking || !(await lockShowtime(transaction, initialBooking.showtimeId))) {
-      throw new BookingServiceError("Booking not found.");
-    }
-
-    const lockedBookings = await transaction.$queryRaw<{ id: string }[]>(
-      Prisma.sql`
-        SELECT "id"
-        FROM "Booking"
-        WHERE "id" = ${parsedId.data}::uuid
-        FOR UPDATE
-      `,
-    );
-
-    if (lockedBookings.length === 0) {
-      throw new BookingServiceError("Booking not found.");
-    }
-
     const booking = await transaction.booking.findUnique({
       where: { id: parsedId.data },
       select: { status: true },

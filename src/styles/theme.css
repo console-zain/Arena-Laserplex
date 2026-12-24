@@ -53,8 +53,8 @@
   --v3-slate-900: 25 21 18;
   --v3-slate-950: 10 8 7;
 
-  --v3-font-heading: var(--font-space-grotesk), "Space Grotesk", sans-serif;
-  --v3-font-body: var(--font-space-grotesk), "Space Grotesk", sans-serif;
+  --v3-font-heading: system-ui, sans-serif;
+  --v3-font-body: system-ui, sans-serif;
 
   --background: var(--v3-canvas);
   --foreground: var(--v3-text-primary);

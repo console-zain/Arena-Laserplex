@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { headers } from "next/headers";
+import { getDemoCustomer } from "@/server/auth/guards";
 import { CalendarDays, Clock3, Languages, Monitor } from "lucide-react";
 import { SeatMap } from "@/components/booking/seat-map";
 import type { BookingSeatOption } from "@/components/booking/seat-map";
 import { Button } from "@/components/common/button";
 import { Container } from "@/components/common/container";
-import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { movieLanguageLabel } from "@/lib/movie-language";
 import { releaseExpiredHolds } from "@/server/services/bookings";
@@ -23,7 +22,6 @@ interface BookingPageProps {
   params: Promise<{ showtimeId: string }>;
   searchParams: Promise<{
     bookingError?: string | string[];
-    resume?: string | string[];
   }>;
 }
 
@@ -102,30 +100,19 @@ export default async function BookingPage({
     notFound();
   }
 
-  const session = await auth.api.getSession({ headers: await headers() });
-  const activeHold =
-    session?.user.status === "ACTIVE" && session.user.role === "CUSTOMER"
-      ? await db.booking.findFirst({
-          where: {
-            userId: session.user.id,
-            showtimeId: showtime.id,
-            status: "PENDING_PAYMENT",
-            holdExpiresAt: { gt: now },
-          },
-          orderBy: { createdAt: "desc" },
-          select: { id: true, holdExpiresAt: true },
-        })
-      : null;
-  const isCustomer =
-    session?.user.status === "ACTIVE" && session.user.role === "CUSTOMER";
-  const resumeValue =
-    typeof query.resume === "string" ? query.resume : undefined;
-  const validResumeIntent =
-    bookingLookupSchema.shape.bookingId.safeParse(resumeValue);
-  const resumeIntent =
-    isCustomer && validResumeIntent.success
-      ? validResumeIntent.data
-      : undefined;
+  const customer = await getDemoCustomer();
+  const activeHold = customer
+    ? await db.booking.findFirst({
+        where: {
+          userId: customer.id,
+          showtimeId: showtime.id,
+          status: "PENDING_PAYMENT",
+          holdExpiresAt: { gt: now },
+        },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, holdExpiresAt: true },
+      })
+    : null;
 
   const seats: BookingSeatOption[] = showtime.showtimeSeats.map(
     ({ seat, status, holdExpiresAt }) => ({
@@ -140,11 +127,7 @@ export default async function BookingPage({
   const bookingError =
     query.bookingError === "seats-unavailable"
       ? "One or more selected seats are no longer available. Please choose again."
-      : query.bookingError === "resume-expired"
-        ? "Your seat selection could not be resumed. Please choose your seats again."
-        : query.resume && !resumeIntent
-          ? "Your saved seat selection could not be found. Please choose your seats again."
-        : null;
+      : null;
 
   return (
     <main className="!m-0 !w-full !max-w-none !p-0">
@@ -278,9 +261,7 @@ export default async function BookingPage({
         ) : seats.length > 0 ? (
           <SeatMap
             currency={showtime.currency}
-            isAuthenticated={Boolean(isCustomer)}
             priceMinor={showtime.basePriceMinor}
-            resumeIntent={resumeIntent}
             seats={seats}
             showtimeId={showtime.id}
           />

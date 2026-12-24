@@ -1,42 +1,26 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { getSafeBookingReturnTo } from "@/server/auth/booking-return-to";
+import { db } from "@/lib/db";
 
-async function getActiveSession(unauthenticatedRedirect: string) {
+export async function getDemoCustomer() {
   const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session || session.user.status !== "ACTIVE") {
-    redirect(unauthenticatedRedirect);
-  }
-
-  return session;
+  return session?.user.status === "ACTIVE" &&
+    session.user.role === "CUSTOMER" &&
+    session.user.isAnonymous
+    ? session.user
+    : null;
 }
 
-export async function requireUser() {
-  return getActiveSession("/login");
+export async function requireCustomer() {
+  const user = await getDemoCustomer();
+  if (!user) redirect("/my-account");
+  return { user };
 }
 
 export async function requireAdmin() {
-  const session = await getActiveSession("/admin/login");
-
-  if (session.user.role !== "ADMIN") {
-    redirect("/my-account");
-  }
-
-  return session;
-}
-
-export async function requireCustomer(returnTo?: string) {
-  const safeReturnTo = getSafeBookingReturnTo(returnTo);
-  const loginRedirect = safeReturnTo
-    ? `/login?returnTo=${encodeURIComponent(safeReturnTo)}`
-    : "/login";
-  const session = await getActiveSession(loginRedirect);
-
-  if (session.user.role !== "CUSTOMER") {
-    redirect("/admin/dashboard");
-  }
-
-  return session;
+  const user = await db.user.findUniqueOrThrow({
+    where: { email: "admin@arena-demo.invalid", role: "ADMIN", status: "ACTIVE" },
+  });
+  return { user };
 }

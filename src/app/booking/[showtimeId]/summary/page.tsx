@@ -15,7 +15,6 @@ import { Container } from "@/components/common/container";
 import { getCustomerBooking } from "@/server/services/bookings";
 import { movieLanguageLabel } from "@/lib/movie-language";
 import { requireCustomer } from "@/server/auth/guards";
-import { createBookingSummaryReturnPath } from "@/server/auth/booking-return-to";
 import { bookingLookupSchema } from "@/server/validation/booking";
 
 export const metadata: Metadata = {
@@ -63,13 +62,7 @@ export default async function BookingSummaryPage({
   const [{ showtimeId }, query] = await Promise.all([params, searchParams]);
   const bookingId =
     typeof query.bookingId === "string" ? query.bookingId : undefined;
-  const validBookingId =
-    bookingLookupSchema.shape.bookingId.safeParse(bookingId);
-  const { user } = await requireCustomer(
-    validBookingId.success
-      ? createBookingSummaryReturnPath(showtimeId, validBookingId.data)
-      : undefined,
-  );
+  const { user } = await requireCustomer();
   const validIds = bookingLookupSchema.safeParse({
     userId: user.id,
     bookingId,
@@ -315,10 +308,6 @@ export default async function BookingSummaryPage({
               <ConfirmBookingButton
                 bookingId={booking.id}
                 className="mt-5 min-h-12 w-full"
-                returnTo={createBookingSummaryReturnPath(
-                  booking.showtimeId,
-                  booking.id,
-                )}
               />
             ) : (
               <Button

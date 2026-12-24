@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import type { AdminActionState } from "@/lib/admin-action-state";
 import { fetchTmdbMovieAction } from "@/app/admin/movies/actions";
+import type { AdminActionState } from "@/lib/admin-action-state";
 import { MediaImageField } from "@/components/admin/media-image-field";
 import { getMovieImageUrl } from "@/lib/movie-images";
 
@@ -25,7 +25,7 @@ interface MovieFormValues {
   tmdbId: string;
   title: string;
   overview: string;
-  genres: string[];
+  genres: string;
   releaseDate: string;
   posterPath: string;
   backdropPath: string;
@@ -37,7 +37,7 @@ const initialFormValues: MovieFormValues = {
   tmdbId: "",
   title: "",
   overview: "",
-  genres: [],
+  genres: "",
   releaseDate: "",
   posterPath: "",
   backdropPath: "",
@@ -56,12 +56,7 @@ export function MovieAdminForm({
 }: MovieAdminFormProps) {
   const [values, setValues] = useState({
     ...initialFormValues,
-    ...Object.fromEntries(
-      Object.entries(initialValues ?? {}).filter(
-        (entry): entry is [string, string] => typeof entry[1] === "string",
-      ),
-    ),
-    genres: initialValues?.genres ?? [],
+    ...initialValues,
   });
   const [state, formAction, isSaving] = useActionState<AdminActionState, FormData>(
     action,
@@ -73,12 +68,43 @@ export function MovieAdminForm({
       getMovieImageUrl(initialValues?.posterPath ?? null),
     backdrop:
       initialPreviewUrls?.backdrop ??
-      getMovieImageUrl(initialValues?.backdropPath ?? null, "original"),
+      getMovieImageUrl(initialValues?.backdropPath ?? null),
   });
-  const [genreOptions, setGenreOptions] = useState(initialValues?.genres ?? []);
   const [uploadingFields, setUploadingFields] = useState<string[]>([]);
-  const [fetchError, setFetchError] = useState("");
-  const [isFetching, startFetching] = useTransition();
+  const [isImporting, startImport] = useTransition();
+  const [importMessage, setImportMessage] = useState("");
+
+  function importMovie() {
+    const data = new FormData();
+    data.set("tmdbId", values.tmdbId);
+    if (values.posterPath) data.set("skipPoster", "1");
+    if (values.backdropPath) data.set("skipBackdrop", "1");
+    setImportMessage("");
+
+    startImport(async () => {
+      try {
+        const result = await fetchTmdbMovieAction(data);
+        if (!result.movie) {
+          setImportMessage(result.error);
+          return;
+        }
+
+        setValues((current) => ({
+          ...current,
+          ...result.movie,
+          posterPath: current.posterPath || result.poster?.key || "",
+          backdropPath: current.backdropPath || result.backdrop?.key || "",
+        }));
+        setImagePreviews((current) => ({
+          poster: current.poster ?? result.poster?.url ?? null,
+          backdrop: current.backdrop ?? result.backdrop?.url ?? null,
+        }));
+        setImportMessage(result.artworkWarning ?? "Movie details imported. Review them before saving.");
+      } catch {
+        setImportMessage("Unable to import from TMDB. Try again or enter the details manually.");
+      }
+    });
+  }
 
   function updateValue(name: keyof MovieFormValues, value: string) {
     setValues((current) => ({ ...current, [name]: value }));
@@ -106,37 +132,6 @@ export function MovieAdminForm({
     ) : null;
   }
 
-  function fetchFromTmdb() {
-    setFetchError("");
-    const formData = new FormData();
-    formData.set("tmdbId", values.tmdbId);
-
-    startFetching(async () => {
-      const result = await fetchTmdbMovieAction(formData);
-      if ("error" in result) {
-        setFetchError(result.error);
-        return;
-      }
-
-      setValues({
-        tmdbId: String(result.movie.tmdbId),
-        title: result.movie.title,
-        overview: result.movie.overview,
-        genres: result.movie.genres,
-        releaseDate: result.movie.releaseDate,
-        posterPath: result.movie.posterPath,
-        backdropPath: result.movie.backdropPath,
-        runtimeMinutes: result.movie.runtimeMinutes,
-        originalLanguage: result.movie.originalLanguage,
-      });
-      setGenreOptions(result.movie.genres);
-      setImagePreviews({
-        poster: getMovieImageUrl(result.movie.posterPath),
-        backdrop: getMovieImageUrl(result.movie.backdropPath, "original"),
-      });
-    });
-  }
-
   return (
     <form
       action={formAction}
@@ -148,55 +143,41 @@ export function MovieAdminForm({
             Movie details
           </h2>
           <p className="mb-0 mt-1.5 text-sm text-slate-500 dark:text-slate-400">
-            Import movie details from TMDB, then review and save them locally.
+            Import from TMDB or enter details manually.
           </p>
         </div>
       </div>
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <input
-          name="genres"
-          type="hidden"
-          value={JSON.stringify(values.genres)}
-        />
-        <div>
-          <label
-            className="text-sm font-medium text-slate-700 dark:text-slate-300"
-            htmlFor="movie-tmdb-id"
-          >
+        <div className="sm:col-span-2">
+          <label className="text-sm font-medium" htmlFor="movie-tmdbId">
             TMDB ID
           </label>
-          <div className="mt-1.5 flex gap-2">
+          <div className="mt-1.5 flex flex-wrap gap-2">
             <input
-              aria-describedby={
-                state.fieldErrors?.tmdbId ? "movie-tmdbId-error" : undefined
-              }
+              aria-describedby={state.fieldErrors?.tmdbId ? "movie-tmdbId-error" : undefined}
               aria-invalid={Boolean(state.fieldErrors?.tmdbId)}
-              className={`${inputClassName} mt-0`}
-              id="movie-tmdb-id"
+              className={`${inputClassName} mt-0 min-w-0 flex-1`}
+              disabled={isImporting}
+              id="movie-tmdbId"
               inputMode="numeric"
+              maxLength={10}
               name="tmdbId"
               onChange={(event) => updateValue("tmdbId", event.target.value)}
-              placeholder="e.g. 550"
               value={values.tmdbId}
             />
             <button
-              className="shrink-0 rounded-md border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-              disabled={isFetching || values.tmdbId.length === 0}
-              onClick={fetchFromTmdb}
+              className="admin-icon-button min-h-10 rounded-md border px-3 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:opacity-60"
+              disabled={isSaving || isImporting || uploadingFields.length > 0 || !values.tmdbId.trim()}
+              onClick={importMovie}
               type="button"
             >
-              {isFetching ? "Fetching..." : "Fetch TMDB"}
+              {isImporting ? "Fetching…" : "Fetch TMDB ID"}
             </button>
           </div>
           {renderFieldError("tmdbId")}
-          {fetchError ? (
-            <p className="mb-0 mt-2 text-sm text-rose-600" role="alert">
-              {fetchError}
-            </p>
-          ) : null}
+          <p className="mb-0 mt-1.5 text-sm" role="status">{importMessage}</p>
         </div>
-
         <div>
           <label
             className="text-sm font-medium text-slate-700 dark:text-slate-300"
@@ -244,43 +225,22 @@ export function MovieAdminForm({
           {renderFieldError("overview")}
         </div>
 
-        <fieldset className="sm:col-span-2">
-          <legend className="text-sm font-medium text-slate-700 dark:text-slate-300">
-            Genres from TMDB
-          </legend>
-          {genreOptions.length > 0 ? (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {genreOptions.map((genre) => (
-                <label
-                  className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full border border-slate-300 px-3 text-sm text-slate-700 dark:border-slate-700 dark:text-slate-200"
-                  key={genre}
-                >
-                  <input
-                    checked={values.genres.includes(genre)}
-                    onChange={(event) =>
-                      setValues((current) => ({
-                        ...current,
-                        genres: event.target.checked
-                          ? [...current.genres, genre]
-                          : current.genres.filter(
-                              (selectedGenre) => selectedGenre !== genre,
-                            ),
-                      }))
-                    }
-                    type="checkbox"
-                    value={genre}
-                  />
-                  {genre}
-                </label>
-              ))}
-            </div>
-          ) : (
-            <p className="mb-0 mt-1.5 text-sm text-slate-500 dark:text-slate-400">
-              Fetch a movie by TMDB ID to import its genres.
-            </p>
-          )}
+        <div className="sm:col-span-2">
+          <label className="text-sm font-medium" htmlFor="movie-genres">
+            Genres (comma-separated)
+          </label>
+          <input
+            aria-describedby={state.fieldErrors?.genres ? "movie-genres-error" : undefined}
+            aria-invalid={Boolean(state.fieldErrors?.genres)}
+            className={inputClassName}
+            id="movie-genres"
+            maxLength={2500}
+            name="genres"
+            onChange={(event) => updateValue("genres", event.target.value)}
+            value={values.genres}
+          />
           {renderFieldError("genres")}
-        </fieldset>
+        </div>
 
         <div>
           <label
@@ -300,6 +260,7 @@ export function MovieAdminForm({
             id="movie-release-date"
             name="releaseDate"
             onChange={(event) => updateValue("releaseDate", event.target.value)}
+            required
             type="date"
             value={values.releaseDate}
           />
@@ -324,6 +285,7 @@ export function MovieAdminForm({
             min="1"
             name="runtimeMinutes"
             onChange={(event) => updateValue("runtimeMinutes", event.target.value)}
+            required
             type="number"
             value={values.runtimeMinutes}
           />
@@ -395,7 +357,7 @@ export function MovieAdminForm({
       <div className="mt-5">
         <button
           className="inline-flex min-h-10 items-center justify-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
-          disabled={isSaving || uploadingFields.length > 0}
+          disabled={isSaving || isImporting || uploadingFields.length > 0}
           type="submit"
         >
           {isSaving ? "Saving..." : submitLabel}

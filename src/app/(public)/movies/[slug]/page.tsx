@@ -4,7 +4,6 @@ import { MovieDetails } from "@/components/movie/movie-details";
 import { siteConfig } from "@/config/site";
 import { db } from "@/lib/db";
 import { findPublishedMovieBySlug } from "@/server/services/movies";
-import { getMovieVideos } from "@/services/movie-service";
 
 interface MoviePageProps {
   params: Promise<{ slug: string }>;
@@ -52,13 +51,7 @@ export default async function MovieDetailsPage({ params }: MoviePageProps) {
     notFound();
   }
 
-  const [videosResult, scheduledShowtimes] = await Promise.all([
-    movie.tmdbId
-      ? Promise.allSettled([getMovieVideos(movie.tmdbId)]).then(
-          (results) => results[0],
-        )
-      : Promise.resolve(null),
-    db.showtime.findMany({
+  const scheduledShowtimes = await db.showtime.findMany({
         where: {
           movieId: movie.id,
           status: "SCHEDULED",
@@ -75,23 +68,7 @@ export default async function MovieDetailsPage({ params }: MoviePageProps) {
           language: true,
           screen: { select: { name: true } },
         },
-    }),
-  ]);
-
-  let youtubeKey: string | null = null;
-  if (videosResult?.status === "fulfilled") {
-    const youtubeVideos = videosResult.value.results.filter(
-      (video) => video.site === "YouTube" && video.key.length > 0,
-    );
-    const trailer =
-      youtubeVideos.find((video) => video.official && video.type === "Trailer") ??
-      youtubeVideos.find((video) => video.type === "Trailer") ??
-      youtubeVideos.find((video) => video.official && video.type === "Teaser") ??
-      youtubeVideos.find((video) => video.type === "Teaser");
-    youtubeKey = trailer?.key ?? null;
-  } else if (videosResult?.status === "rejected") {
-    console.error("Unable to load movie videos from TMDB.", videosResult.reason);
-  }
+  });
 
   return (
     <MovieDetails
@@ -105,7 +82,7 @@ export default async function MovieDetailsPage({ params }: MoviePageProps) {
         currency: showtime.currency,
         language: showtime.language,
       }))}
-      youtubeKey={youtubeKey}
+      youtubeKey={null}
     />
   );
 }

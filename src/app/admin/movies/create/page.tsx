@@ -17,7 +17,11 @@ export default function CreateMoviePage() {
         This library is for movies released today or earlier. Add unreleased
         films from Upcoming.
       </p>
-      <MovieAdminForm action={createMovieAction} submitLabel="Create movie" />
+      <MovieAdminForm
+        action={createMovieAction}
+        initialValues={{ releaseDate: new Date().toISOString().slice(0, 10) }}
+        submitLabel="Create movie"
+      />
     </div>
   );
 }

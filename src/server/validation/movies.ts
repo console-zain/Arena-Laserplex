@@ -8,16 +8,11 @@ const optionalText = (max: number) =>
     .max(max)
     .transform((value) => (value.length > 0 ? value : null));
 
-const optionalInteger = z.preprocess(
-  (value) => {
-    if (typeof value !== "string" || value.trim() === "") {
-      return null;
-    }
-
-    return Number(value);
-  },
-  z.number().int().positive().max(2_147_483_647).nullable(),
-);
+const runtimeMinutes = z.coerce
+  .number()
+  .int()
+  .min(1, "Enter a runtime in minutes so this movie can be scheduled.")
+  .max(2_147_483_647);
 
 const optionalReleaseDate = z.preprocess(
   (value) => {
@@ -38,56 +33,39 @@ const optionalReleaseDate = z.preprocess(
   z.date().nullable(),
 );
 
-function isTmdbImagePath(value: string) {
-  return (
-    /^\/[a-z0-9_-]+(?:\/[a-z0-9._-]+)*\.(?:jpe?g|png|webp)$/i.test(value) &&
-    !value.startsWith("/images/")
-  );
-}
-
 const imagePath = (category: "movie-poster" | "movie-backdrop") =>
   optionalText(500).refine(
-    (value) =>
-      value === null ||
-      isValidMediaObjectKey(value, category) ||
-      isTmdbImagePath(value),
-    "Upload an image or use a TMDB image path.",
+    (value) => value === null || isValidMediaObjectKey(value, category),
+    "Upload a local image.",
   );
 
-const genres = z.preprocess(
-  (value) => {
-    if (typeof value !== "string" || value.trim() === "") {
-      return [];
-    }
+const genres = z.string().max(2500).transform((value) =>
+  value.split(",").map((genre) => genre.trim()).filter(Boolean),
+).pipe(z.array(z.string().max(80)).max(30));
 
-    try {
-      return JSON.parse(value);
-    } catch {
-      return value;
-    }
-  },
-  z.array(z.string().trim().min(1).max(80)).max(30),
-);
+export const tmdbIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[1-9]\d{0,9}$/, "Enter a valid TMDB movie ID.")
+  .transform(Number)
+  .pipe(z.number().max(2_147_483_647, "Enter a valid TMDB movie ID."));
 
 export const movieFormSchema = z.object({
+  tmdbId: z.preprocess(
+    (value) => typeof value === "string" && value.trim() === "" ? undefined : value,
+    tmdbIdSchema.optional(),
+  ),
   title: z.string().trim().min(1, "Enter a movie title.").max(200),
-  tmdbId: optionalInteger,
   overview: z.string().trim().min(1, "Enter a movie overview.").max(10_000),
   genres,
   releaseDate: optionalReleaseDate,
   posterPath: imagePath("movie-poster"),
   backdropPath: imagePath("movie-backdrop"),
-  runtimeMinutes: optionalInteger,
+  runtimeMinutes,
   originalLanguage: optionalText(10),
 });
 
 export const movieIdSchema = z.string().uuid("Choose a valid movie.");
-export const tmdbIdSchema = z.coerce
-  .number()
-  .int()
-  .positive("Enter a valid TMDB ID.")
-  .max(2_147_483_647);
-
 export const movieRecordSchema = movieFormSchema.superRefine(
   (movie, context) => {
     if (!movie.releaseDate) {
