@@ -23,8 +23,9 @@ function isActiveLink(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function Navbar() {
-  const pathname = usePathname();
+export function Navbar({ path }: { path?: string }) {
+  const currentPath = usePathname();
+  const pathname = path ?? currentPath;
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const navigationRef = useRef<HTMLElement>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);

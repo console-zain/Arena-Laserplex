@@ -34,10 +34,15 @@ const navigation = [
 interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
+  demoPath?: string;
 }
 
-export function Sidebar({ isOpen, onClose }: SidebarProps) {
-  const pathname = usePathname();
+export function Sidebar({ isOpen, onClose, demoPath }: SidebarProps) {
+  const currentPath = usePathname();
+  const pathname = demoPath ?? currentPath;
+  const links = demoPath
+    ? navigation.filter(({ href }) => href !== "/admin/promotions" && href !== "/admin/settings")
+    : navigation;
   const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
@@ -88,7 +93,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           Workspace
         </p>
         <ul className="m-0 grid list-none gap-1 p-0">
-          {navigation.map(({ label, href, Icon }) => {
+          {links.map(({ label, href, Icon }) => {
             const isActive =
               pathname === href ||
               (href !== "/admin/dashboard" && pathname.startsWith(`${href}/`));

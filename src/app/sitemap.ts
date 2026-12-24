@@ -26,6 +26,13 @@ const publicPaths = [
 ] as const;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const siteUrl = siteConfig.url.replace(/\/+$/, "");
+  const staticPages = publicPaths.map((path) => ({
+    url: `${siteUrl}${path}`,
+    changeFrequency: path === "/" ? "daily" as const : "weekly" as const,
+  }));
+  if (process.env.ARENA_SERVER_DEMO !== "1") return staticPages;
+
   const [movies, events, articles] = await Promise.all([
     db.movie.findMany({
       where: { status: "PUBLISHED", publishedAt: { lte: new Date() } },
@@ -41,13 +48,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }),
   ]);
 
-  const siteUrl = siteConfig.url.replace(/\/+$/, "");
-
   return [
-    ...publicPaths.map((path) => ({
-      url: `${siteUrl}${path}`,
-      changeFrequency: path === "/" ? "daily" as const : "weekly" as const,
-    })),
+    ...staticPages,
     ...movies.map((movie) => ({
       url: `${siteUrl}/movies/${encodeURIComponent(movie.slug)}`,
       lastModified: movie.updatedAt,

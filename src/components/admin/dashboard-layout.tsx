@@ -27,14 +27,17 @@ interface DashboardLayoutProps {
   children: ReactNode;
   adminName: string;
   adminEmail: string;
+  demoPath?: string;
 }
 
 export function DashboardLayout({
   children,
   adminName,
   adminEmail,
+  demoPath,
 }: DashboardLayoutProps) {
-  const pathname = usePathname();
+  const currentPath = usePathname();
+  const pathname = demoPath ?? currentPath;
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const title =
@@ -83,6 +86,7 @@ export function DashboardLayout({
         <Sidebar
           isOpen={sidebarOpen}
           onClose={closeSidebar}
+          demoPath={demoPath}
         />
         <div className="flex min-h-screen min-w-0 flex-1 flex-col">
           <Topbar
@@ -100,7 +104,7 @@ export function DashboardLayout({
           >
             <div className="mx-auto w-full max-w-[1440px]">
               <p className="mb-5 mt-0 text-sm text-slate-400">
-                Portfolio demo · In testing. Changes are saved to the local demo database.
+                Portfolio demo · In testing. Changes are saved {demoPath ? "in this browser" : "to the local demo database"}.
               </p>
               {children}
             </div>
